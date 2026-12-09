@@ -33,8 +33,9 @@ export const createVnpayPayment = (bookingId: number, guestToken?: string | null
     .then((r) => r.data);
 
 /**
- * GET /api/payments/vnpay/return — chuyển nguyên query `vnp_*` VNPay đưa về để server kiểm chữ ký.
- * Chỉ để hiển thị: trạng thái đơn thật do IPN cập nhật, cần poll đơn sau đó.
+ * GET /api/payments/vnpay/return — chuyển nguyên query `vnp_*` VNPay đưa về. Server kiểm chữ ký,
+ * so số tiền và chốt đơn thành PAID nếu mã 00 (idempotent: gọi lại không cập nhật lần hai).
+ * `bookingStatus` / `paymentStatus` trả về là trạng thái sau khi chốt.
  */
 export const verifyVnpayReturn = (search: string) => {
   const params = Object.fromEntries(

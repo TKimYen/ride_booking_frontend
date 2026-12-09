@@ -11,7 +11,7 @@ import { useAuthStore } from '../../stores/authStore';
 import { useBookingStore } from '../../stores/bookingStore';
 import type { BookingResponse } from '../../types';
 
-/** IPN có thể tới sau khi khách quay về: poll đơn tối đa POLL_TIMES lần, cách nhau POLL_MS. */
+/** Dự phòng khi backend chưa chốt kịp (booking-service chậm): poll đơn tối đa POLL_TIMES lần. */
 const POLL_TIMES = 10;
 const POLL_MS = 2000;
 
@@ -19,8 +19,9 @@ type Phase = 'verifying' | 'waiting' | 'done' | 'error';
 
 /**
  * /payment/vnpay-return — VNPay đưa khách về đây kèm query vnp_*.
- * 1) Gửi query cho backend kiểm chữ ký (không tin query trên URL).
- * 2) Poll trạng thái đơn vì IPN mới là nơi chốt đơn và có thể đến muộn.
+ * 1) Gửi query cho backend: kiểm chữ ký, so số tiền và chốt đơn PAID (không tin query trên URL).
+ *    Idempotent nên tải lại trang / StrictMode gọi hai lần đều an toàn.
+ * 2) Đọc đơn để hiện vé; nếu đơn vẫn PENDING thì poll thêm một lúc.
  */
 export default function VnpayReturnPage() {
   const { search } = useLocation();
@@ -83,8 +84,10 @@ export default function VnpayReturnPage() {
   if (phase === 'verifying') return <div className="container-x py-6"><Skeleton className="h-96" /></div>;
   if (phase === 'error') return <div className="container-x py-6"><ErrorBox message={error ?? 'Không kiểm tra được kết quả thanh toán'} /></div>;
 
-  const paid = booking?.status === 'PAID' || booking?.status === 'COMPLETED';
-  const stillPending = booking?.status === 'PENDING';
+  // Không đọc được đơn (khách vãng lai mất token) thì dựa vào trạng thái backend trả sau khi chốt.
+  const status = booking?.status ?? result?.bookingStatus ?? null;
+  const paid = status === 'PAID' || status === 'COMPLETED';
+  const stillPending = status === 'PENDING';
   const vnpayOk = Boolean(result?.validSignature && result.success);
   const waiting = phase === 'waiting' || (phase === 'done' && vnpayOk && stillPending);
 
@@ -97,9 +100,9 @@ export default function VnpayReturnPage() {
     title = 'Thanh toán thành công!';
     detail = booking?.contactEmail ? `Vé điện tử đã gửi tới ${booking.contactEmail}. Lưu lại mã vé để tra cứu.` : 'Lưu lại mã vé để tra cứu.';
   } else if (waiting) {
-    title = 'Đang chờ VNPay xác nhận';
+    title = 'Đang xác nhận thanh toán';
     detail = vnpayOk
-      ? 'VNPay báo đã trừ tiền, hệ thống đang chờ xác nhận. Trang sẽ tự cập nhật; nếu lâu, hãy kiểm tra lại ở Đơn hàng của tôi / Tra cứu vé.'
+      ? 'VNPay báo đã trừ tiền, hệ thống đang cập nhật vé. Trang sẽ tự cập nhật; nếu lâu, hãy tải lại trang này hoặc kiểm tra ở Đơn hàng của tôi / Tra cứu vé.'
       : 'Đang kiểm tra trạng thái đơn...';
   } else {
     title = 'Thanh toán không thành công';

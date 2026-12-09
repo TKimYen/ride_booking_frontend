@@ -1,4 +1,4 @@
-import { CreditCard, FlaskConical, Landmark, Lock, Wallet } from 'lucide-react';
+import { Banknote, CreditCard, Landmark, Lock, Wallet } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useBlocker, useNavigate, useParams } from 'react-router-dom';
 import { cancelBooking, createStripeCheckoutSession, getBooking, payDemo } from '../../api/bookings.api';
@@ -11,7 +11,7 @@ import { useAuthStore } from '../../stores/authStore';
 import { useBookingStore } from '../../stores/bookingStore';
 import { formatDate, formatTime, formatVND } from '../../utils/format';
 
-type Method = 'STRIPE' | 'VNPAY' | 'DEMO';
+type Method = 'STRIPE' | 'VNPAY' | 'COD';
 
 /** /dat-ve/thanh-toan/:bookingId — bước 4: đếm ngược theo expiresAt, chặn rời trang khi chưa thanh toán. */
 export default function PaymentPage() {
@@ -107,7 +107,7 @@ export default function PaymentPage() {
           <div className="space-y-2">
             <MethodOption checked={method === 'STRIPE'} onClick={() => setMethod('STRIPE')} icon={<CreditCard className="text-primary" />} title="Stripe (thẻ quốc tế)" sub="Visa, Master, JCB qua cổng Stripe" />
             <MethodOption checked={method === 'VNPAY'} onClick={() => setMethod('VNPAY')} icon={<Landmark className="text-primary" />} title="VNPay (ATM/QR/thẻ nội địa)" sub="Thẻ ATM nội địa, QR ngân hàng qua cổng VNPay" />
-            <MethodOption checked={method === 'DEMO'} onClick={() => setMethod('DEMO')} icon={<FlaskConical className="text-amber-600" />} title="Thanh toán demo" sub="Chỉ dùng cho môi trường phát triển" />
+            <MethodOption checked={method === 'COD'} onClick={() => setMethod('COD')} icon={<Banknote className="text-success" />} title="Thanh toán khi lên xe (COD)" sub="Trả tiền mặt cho nhà xe khi lên xe" />
             {['MoMo', 'ZaloPay'].map((n) => (
               <MethodOption key={n} disabled icon={<Wallet className="text-muted" />} title={n} sub="Sắp ra mắt" />
             ))}
