@@ -11,17 +11,21 @@ import { useAuthStore } from '../../stores/authStore';
 import { useBookingStore } from '../../stores/bookingStore';
 import type { BookingResponse } from '../../types';
 
-/** Dự phòng khi backend chưa chốt kịp (booking-service chậm): poll đơn tối đa POLL_TIMES lần. */
-const POLL_TIMES = 10;
+/**
+ * Chỉ dùng khi VNPay báo thành công mà backend trả đơn vẫn PENDING (booking-service lỗi/chậm
+ * lúc chốt): đọc lại đơn vài lần. Trường hợp thường không poll.
+ */
+const POLL_TIMES = 5;
 const POLL_MS = 2000;
 
-type Phase = 'verifying' | 'waiting' | 'done' | 'error';
+type Phase = 'verifying' | 'done' | 'error';
 
 /**
  * /payment/vnpay-return — VNPay đưa khách về đây kèm query vnp_*.
- * 1) Gửi query cho backend: kiểm chữ ký, so số tiền và chốt đơn PAID (không tin query trên URL).
- *    Idempotent nên tải lại trang / StrictMode gọi hai lần đều an toàn.
- * 2) Đọc đơn để hiện vé; nếu đơn vẫn PENDING thì poll thêm một lúc.
+ * 1) Gửi nguyên query cho backend (GET /api/payments/vnpay/return): kiểm chữ ký, so số tiền và
+ *    chốt đơn PAID (không tin query trên URL). Idempotent nên tải lại trang / StrictMode gọi hai
+ *    lần đều an toàn. Kết quả thành công / thất bại hiện NGAY từ phản hồi này.
+ * 2) Tải đơn ở nền chỉ để vẽ vé điện tử.
  */
 export default function VnpayReturnPage() {
   const { search } = useLocation();
@@ -37,22 +41,18 @@ export default function VnpayReturnPage() {
     let alive = true;
     let timer: number | undefined;
 
-    const poll = async (bookingId: number, attempt: number) => {
+    const loadBooking = async (bookingId: number, retryWhilePending: boolean, attempt = 1) => {
       const guestToken = guestTickets[bookingId]?.guestToken;
       try {
         const b = await getBooking(bookingId, user?.id ?? null, guestToken);
         if (!alive) return;
         setBooking(b);
-        if (b.status === 'PENDING' && attempt < POLL_TIMES) {
-          timer = window.setTimeout(() => void poll(bookingId, attempt + 1), POLL_MS);
-          return;
+        if (retryWhilePending && b.status === 'PENDING' && attempt < POLL_TIMES) {
+          timer = window.setTimeout(() => void loadBooking(bookingId, true, attempt + 1), POLL_MS);
         }
-        setPhase('done');
-      } catch (e) {
-        if (!alive) return;
-        // Không đọc được đơn (vd khách vãng lai mở ở tab khác, mất token): vẫn hiện kết quả từ VNPay.
-        setError(errorMessage(e));
-        setPhase('done');
+      } catch {
+        // Không đọc được đơn (vd khách vãng lai mở ở tab khác, mất token): kết quả vẫn lấy từ backend,
+        // chỉ thiếu phần vé chi tiết.
       }
     };
 
@@ -60,12 +60,10 @@ export default function VnpayReturnPage() {
       .then((r) => {
         if (!alive) return;
         setResult(r);
-        if (!r.validSignature || r.bookingId == null) {
-          setPhase('done');
-          return;
-        }
-        setPhase('waiting');
-        void poll(r.bookingId, 1);
+        setPhase('done');
+        if (!r.validSignature || r.bookingId == null) return;
+        const settleLagging = r.success && r.bookingStatus === 'PENDING';
+        void loadBooking(r.bookingId, settleLagging);
       })
       .catch((e) => {
         if (!alive) return;
@@ -84,12 +82,12 @@ export default function VnpayReturnPage() {
   if (phase === 'verifying') return <div className="container-x py-6"><Skeleton className="h-96" /></div>;
   if (phase === 'error') return <div className="container-x py-6"><ErrorBox message={error ?? 'Không kiểm tra được kết quả thanh toán'} /></div>;
 
-  // Không đọc được đơn (khách vãng lai mất token) thì dựa vào trạng thái backend trả sau khi chốt.
+  // Trạng thái backend trả ngay sau khi chốt; đơn tải ở nền (nếu có) chỉ mới hơn chứ không cũ hơn.
   const status = booking?.status ?? result?.bookingStatus ?? null;
   const paid = status === 'PAID' || status === 'COMPLETED';
   const stillPending = status === 'PENDING';
   const vnpayOk = Boolean(result?.validSignature && result.success);
-  const waiting = phase === 'waiting' || (phase === 'done' && vnpayOk && stillPending);
+  const waiting = vnpayOk && stillPending;
 
   let title: string;
   let detail: string;
@@ -101,9 +99,8 @@ export default function VnpayReturnPage() {
     detail = booking?.contactEmail ? `Vé điện tử đã gửi tới ${booking.contactEmail}. Lưu lại mã vé để tra cứu.` : 'Lưu lại mã vé để tra cứu.';
   } else if (waiting) {
     title = 'Đang xác nhận thanh toán';
-    detail = vnpayOk
-      ? 'VNPay báo đã trừ tiền, hệ thống đang cập nhật vé. Trang sẽ tự cập nhật; nếu lâu, hãy tải lại trang này hoặc kiểm tra ở Đơn hàng của tôi / Tra cứu vé.'
-      : 'Đang kiểm tra trạng thái đơn...';
+    detail =
+      'VNPay báo đã trừ tiền, hệ thống đang cập nhật vé. Trang sẽ tự cập nhật; nếu lâu, hãy tải lại trang này hoặc kiểm tra ở Đơn hàng của tôi / Tra cứu vé.';
   } else {
     title = 'Thanh toán không thành công';
     detail = result.message;
