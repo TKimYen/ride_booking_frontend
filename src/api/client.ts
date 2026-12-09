@@ -3,6 +3,7 @@
  * individual API modules are migrated from the demo data.
  */
 import axios, { type AxiosError, type InternalAxiosRequestConfig } from 'axios';
+import { API_URL } from '../config/env';
 import { useAuthStore } from '../stores/authStore';
 import { useBookingStore } from '../stores/bookingStore';
 
@@ -35,7 +36,7 @@ interface RefreshResponse {
   };
 }
 
-const baseURL = import.meta.env.VITE_API_BASE_URL?.trim() || 'http://localhost:8088';
+const baseURL = API_URL;
 
 export const apiClient = axios.create({
   baseURL,
@@ -108,7 +109,7 @@ apiClient.interceptors.request.use((config) => {
   const bookingIdInPath = config.url?.match(/\/api\/bookings\/(\d+)(?:\/|$)/)?.[1];
   const bookingId =
     bookingIdInPath ??
-    (config.url?.includes('/api/payments/checkout-session')
+    (config.url?.includes('/api/payments/checkout-session') || config.url?.includes('/api/payments/vnpay/create')
       ? bookingIdFromBody(config.data)?.toString()
       : undefined);
   const guestToken =

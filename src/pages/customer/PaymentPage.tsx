@@ -1,8 +1,9 @@
-import { CreditCard, FlaskConical, Lock, Wallet } from 'lucide-react';
+import { CreditCard, FlaskConical, Landmark, Lock, Wallet } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useBlocker, useNavigate, useParams } from 'react-router-dom';
 import { cancelBooking, createStripeCheckoutSession, getBooking, payDemo } from '../../api/bookings.api';
 import { errorMessage } from '../../api/client';
+import { createVnpayPayment } from '../../api/payments.api';
 import { BookingStepper, HoldTimer } from '../../components/booking';
 import { ErrorBox, Modal, Skeleton, toast } from '../../components/common';
 import { useAsync, useCountdown, useDocumentTitle } from '../../hooks';
@@ -10,7 +11,7 @@ import { useAuthStore } from '../../stores/authStore';
 import { useBookingStore } from '../../stores/bookingStore';
 import { formatDate, formatTime, formatVND } from '../../utils/format';
 
-type Method = 'STRIPE' | 'DEMO';
+type Method = 'STRIPE' | 'VNPAY' | 'DEMO';
 
 /** /dat-ve/thanh-toan/:bookingId — bước 4: đếm ngược theo expiresAt, chặn rời trang khi chưa thanh toán. */
 export default function PaymentPage() {
@@ -38,6 +39,7 @@ export default function PaymentPage() {
   useEffect(() => {
     if (!pending) return;
     const onUnload = (e: BeforeUnloadEvent) => {
+      if (leaving.current) return;
       e.preventDefault();
       e.returnValue = '';
     };
@@ -55,6 +57,11 @@ export default function PaymentPage() {
       if (method === 'STRIPE') {
         const session = await createStripeCheckoutSession(bookingId, guestToken);
         window.location.assign(session.checkoutUrl);
+      } else if (method === 'VNPAY') {
+        const { paymentUrl } = await createVnpayPayment(bookingId, guestToken);
+        // Rời trang có chủ đích: không bật hộp thoại "Giữ chỗ hay huỷ chỗ?".
+        leaving.current = true;
+        window.location.href = paymentUrl;
       } else {
         await payDemo(bookingId, user?.id ?? null, guestToken);
         setDone(true);
@@ -98,9 +105,10 @@ export default function PaymentPage() {
         <div className="card p-4">
           <h2 className="mb-3 mt-0 text-base font-semibold">Chọn phương thức thanh toán</h2>
           <div className="space-y-2">
-            <MethodOption checked={method === 'STRIPE'} onClick={() => setMethod('STRIPE')} icon={<CreditCard className="text-primary" />} title="Thẻ quốc tế (Visa, Master, JCB)" sub="Thanh toán qua cổng Stripe" />
+            <MethodOption checked={method === 'STRIPE'} onClick={() => setMethod('STRIPE')} icon={<CreditCard className="text-primary" />} title="Stripe (thẻ quốc tế)" sub="Visa, Master, JCB qua cổng Stripe" />
+            <MethodOption checked={method === 'VNPAY'} onClick={() => setMethod('VNPAY')} icon={<Landmark className="text-primary" />} title="VNPay (ATM/QR/thẻ nội địa)" sub="Thẻ ATM nội địa, QR ngân hàng qua cổng VNPay" />
             <MethodOption checked={method === 'DEMO'} onClick={() => setMethod('DEMO')} icon={<FlaskConical className="text-amber-600" />} title="Thanh toán demo" sub="Chỉ dùng cho môi trường phát triển" />
-            {['VNPAY', 'MoMo', 'ZaloPay'].map((n) => (
+            {['MoMo', 'ZaloPay'].map((n) => (
               <MethodOption key={n} disabled icon={<Wallet className="text-muted" />} title={n} sub="Sắp ra mắt" />
             ))}
           </div>

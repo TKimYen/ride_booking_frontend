@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { forgotPassword, login, register, resendVerification, resetPassword, verifyEmail } from '../../api/auth.api';
 import { errorMessage } from '../../api/client';
+import { IS_DEV } from '../../config/env';
 import { Field, Spinner, toast } from '../../components/common';
 import { useDocumentTitle } from '../../hooks';
 import { useAuthStore } from '../../stores/authStore';
@@ -70,7 +71,9 @@ export function LoginPage() {
     setResendNotice('');
     try {
       await resendVerification(email);
-      setResendNotice('Nếu tài khoản chưa xác minh, liên kết mới đã được gửi. Hãy kiểm tra hộp thư hoặc Mailpit ở localhost:8025.');
+      setResendNotice(
+        `Nếu tài khoản chưa xác minh, liên kết mới đã được gửi. Hãy kiểm tra hộp thư${IS_DEV ? ' hoặc Mailpit ở localhost:8025' : ''}.`,
+      );
     } catch (err) {
       setResendNotice(errorMessage(err));
     } finally {
@@ -110,7 +113,7 @@ export function LoginPage() {
           {loading ? 'Đang đăng nhập...' : 'Đăng nhập'}
         </button>
       </form>
-      {import.meta.env.DEV && (
+      {IS_DEV && (
         <div className="mt-4 rounded-input bg-bg p-3 text-xs text-muted">
           <b>Tài khoản admin mặc định (môi trường local)</b>
           <div className="mt-1">
@@ -164,7 +167,7 @@ export function RegisterPage() {
         <MailCheck size={48} className="text-success" />
         <p className="text-sm">
           Tài khoản đã được tạo nhưng bạn cần xác minh email trước khi đăng nhập. Chúng tôi đã gửi liên kết tới <b>{done}</b>.
-          Môi trường local: mở Mailpit tại <b>http://localhost:8025</b>, bấm link xác minh rồi quay lại đăng nhập.
+          {IS_DEV && <> Môi trường local: mở Mailpit tại <b>http://localhost:8025</b>, bấm link xác minh rồi quay lại đăng nhập.</>}
         </p>
         <Link to={`/dang-nhap?email=${encodeURIComponent(done)}`} className="btn-primary w-full">
           Tới đăng nhập

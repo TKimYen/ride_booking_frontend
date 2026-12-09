@@ -21,6 +21,7 @@ import PromotionsPage from '../pages/customer/PromotionsPage';
 import ResultPage from '../pages/customer/ResultPage';
 import SearchResultPage from '../pages/customer/SearchResultPage';
 import TripDetailPage from '../pages/customer/TripDetailPage';
+import VnpayReturnPage from '../pages/customer/VnpayReturnPage';
 import { Spinner } from '../components/common';
 import { useAuthStore } from '../stores/authStore';
 
@@ -73,6 +74,8 @@ export const router = createBrowserRouter([
       { path: '/xe-khach/:route', element: <SearchResultPage /> },
       { path: '/chuyen/:tripId', element: <TripDetailPage /> },
       { path: '/dat-ve/ket-qua', element: <ResultPage /> },
+      // VNPay đưa khách về (VNPAY_RETURN_URL). vercel.json rewrite mọi path về index.html nên vào thẳng không 404.
+      { path: '/payment/vnpay-return', element: <VnpayReturnPage /> },
       { path: '/tra-cuu-ve', element: <LookupPage /> },
       { path: '/uu-dai', element: <PromotionsPage /> },
       { path: '/dang-nhap', element: <LoginPage /> },
