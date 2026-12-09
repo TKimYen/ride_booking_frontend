@@ -50,6 +50,13 @@ const toSession = (b: AuthBody): AuthResponse => ({
 export const login = async (email: string, password: string) =>
   toSession((await apiClient.post<AuthBody>('/api/auth/login', { email: email.trim(), password })).data);
 
+/**
+ * POST /api/auth/google — đổi ID token Google lấy phiên đăng nhập. Email đã có tài khoản
+ * thì backend tự liên kết; chưa có thì tạo tài khoản mới đã xác minh email.
+ */
+export const loginWithGoogle = async (credential: string) =>
+  toSession((await apiClient.post<AuthBody>('/api/auth/google', { credential })).data);
+
 /** POST /api/auth/register — tạo tài khoản và gửi link xác minh, chưa cấp phiên đăng nhập. */
 export const register = async (fullName: string, email: string, password: string) =>
   (await apiClient.post<RegistrationResponse>('/api/auth/register', {

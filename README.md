@@ -44,7 +44,7 @@ Nếu chạy frontend ở cổng hoặc domain khác, thêm origin đó vào bi�
 | Biến | Mặc định | Ý nghĩa |
 |---|---|---|
 | `VITE_API_URL` | `http://localhost:8088` (chỉ khi `npm run dev`) | URL gốc API gateway, không có `/` cuối, không có `/api` (vd `https://<ten>.trycloudflare.com`). Bản build production thiếu biến này sẽ log `Thiếu VITE_API_URL` thay vì âm thầm gọi localhost |
-| `VITE_GOOGLE_CLIENT_ID` | _(rỗng)_ | Google OAuth Client ID, để sẵn cho đăng nhập Google |
+| `VITE_GOOGLE_CLIENT_ID` | _(rỗng)_ | Google OAuth Client ID cho nút **Đăng nhập bằng Google**. Phải trùng `GOOGLE_CLIENT_ID` của auth-service. Để trống thì nút không hiện |
 
 Đặt trong `.env.local` (đã gitignore, mẫu ở `.env.example`). Chỉ `src/config/env.ts` đọc `import.meta.env`,
 các file khác import `API_URL`, `GOOGLE_CLIENT_ID`, `IS_DEV` từ đó.
@@ -73,7 +73,7 @@ Mã giảm giá lấy từ dữ liệu của backend. Xem danh sách ở trang `
 | Kết quả | `/dat-ve/ket-qua?bookingId=` | Vé điện tử, **mã QR**, in vé / lưu PDF; khách vãng lai được mời tạo tài khoản |
 | Tra cứu vé | `/tra-cuu-ve` | Mã vé + SĐT → xem vé, thanh toán tiếp hoặc huỷ giữ chỗ |
 | Ưu đãi | `/uu-dai` | Khuyến mãi đang hiệu lực, sao chép mã |
-| Đăng nhập · Đăng ký · Quên mật khẩu | `/dang-nhap` · `/dang-ky` · `/quen-mat-khau` | Đăng nhập xong quay lại trang đang xem (`?redirect=`) |
+| Đăng nhập · Đăng ký · Quên mật khẩu | `/dang-nhap` · `/dang-ky` · `/quen-mat-khau` | Đăng nhập xong quay lại trang đang xem (`?redirect=`). Có nút **Đăng nhập bằng Google**: email đã có tài khoản thì tự liên kết, chưa có thì tạo tài khoản mới |
 | Xác minh email · Đặt lại mật khẩu | `/verify-email` · `/reset-password` | Trang mở từ link trong email |
 | Tài khoản | `/tai-khoan/thong-tin` | Sửa họ tên, SĐT, ngày sinh, giới tính |
 | Đơn hàng của tôi | `/tai-khoan/don-hang`, `/tai-khoan/don-hang/:id` | 3 tab **Hiện tại / Đã đi / Đã huỷ**; thanh toán tiếp, huỷ, xem vé, đánh giá; **Thêm vé đã đặt** (gắn vé đặt lúc chưa đăng nhập bằng mã vé + SĐT) |

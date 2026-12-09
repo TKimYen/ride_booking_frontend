@@ -1,9 +1,10 @@
 import { CircleCheck, CircleX, MailCheck } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
-import { forgotPassword, login, register, resendVerification, resetPassword, verifyEmail } from '../../api/auth.api';
+import { forgotPassword, login, loginWithGoogle, register, resendVerification, resetPassword, verifyEmail } from '../../api/auth.api';
 import { errorMessage } from '../../api/client';
 import { IS_DEV } from '../../config/env';
+import { GoogleSignInButton } from '../../components/auth/GoogleSignInButton';
 import { Field, Spinner, toast } from '../../components/common';
 import { useDocumentTitle } from '../../hooks';
 import { useAuthStore } from '../../stores/authStore';
@@ -26,6 +27,32 @@ function AuthCard({ title, children, footer }: { title: string; children: React.
       </div>
     </div>
   );
+}
+
+/** Nút Google dùng chung cho trang đăng nhập và đăng ký: nhận ID token, đổi lấy phiên rồi chuyển trang. */
+function GoogleLogin({ text, onError }: { text: 'signin_with' | 'signup_with'; onError: (message: string) => void }) {
+  const [params] = useSearchParams();
+  const navigate = useNavigate();
+  const setSession = useAuthStore((s) => s.setSession);
+  const [loading, setLoading] = useState(false);
+  const redirect = params.get('redirect');
+
+  const handle = async (credential: string) => {
+    onError('');
+    setLoading(true);
+    try {
+      const res = await loginWithGoogle(credential);
+      setSession(res);
+      toast.success(`Xin chào ${res.user.fullName}`);
+      navigate(res.user.role === 'ADMIN' && !redirect ? '/admin' : (redirect ?? '/'), { replace: true });
+    } catch (err) {
+      onError(errorMessage(err));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return <GoogleSignInButton onCredential={handle} text={text} disabled={loading} />;
 }
 
 /** Đăng nhập dùng chung cho khách và admin; role ADMIN thì về /admin. */
@@ -113,6 +140,7 @@ export function LoginPage() {
           {loading ? 'Đang đăng nhập...' : 'Đăng nhập'}
         </button>
       </form>
+      <GoogleLogin text="signin_with" onError={setError} />
       {IS_DEV && (
         <div className="mt-4 rounded-input bg-bg p-3 text-xs text-muted">
           <b>Tài khoản admin mặc định (môi trường local)</b>
@@ -204,6 +232,8 @@ export function RegisterPage() {
           {loading ? 'Đang tạo...' : 'Đăng ký'}
         </button>
       </form>
+      <GoogleLogin text="signup_with" onError={(message) => setErrors(message ? { google: message } : {})} />
+      {errors.google && <p className="mb-0 mt-2 text-center text-sm text-danger">{errors.google}</p>}
     </AuthCard>
   );
 }
